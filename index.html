@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Flip 7 Punktezähler</title>
+<meta name="claude:search" content="Punktezähler für das Kartenspiel Flip 7. Spieler eintragen, pro Runde die gezogenen Karten antippen, und die App rechnet Verdoppler, Zusatzpunkte und den Bonus für sieben Karten selbst aus. Mit Zwischenstand, Rundentabelle, Korrektur und Siegeranzeige. Gelbe Spielfläche mit großen Zahlenkarten; auch Scoreboard, Score Tracker oder Spielblock genannt.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffc931,#1b1d38);--ink:light-dark(#1d2040,#fff4d2);--panel:light-dark(#fff8e3,#2a2d52);--track:light-dark(#ecdcae,#444876);--red:light-dark(#c9281f,#ff7a68);--btn:light-dark(#1d2040,#ffc931);--btnt:light-dark(#ffffff,#1b1d38)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:680px;margin:auto;padding:20px 16px 32px}
+h1,h2,.num{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:36px}h2{font-size:24px}
+button,input{font:inherit;color:inherit;border:0;border-radius:12px;min-height:48px}
+button{cursor:pointer;padding:0 16px;background:var(--panel);font-weight:600;touch-action:manipulation}
+input{background:var(--panel);padding:0 14px;width:100%;border:2px solid var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.go{background:var(--btn);color:var(--btnt);width:100%;font-size:18px;min-height:56px}
+.go:disabled{opacity:.45;cursor:default}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+
+<style>
+.fan{display:flex;justify-content:center;height:190px;padding-top:28px}
+.fan b{flex:none;width:84px;height:124px;margin:0 -20px;border-radius:12px;background:#fffdf5;border:3px solid #1d2040;padding:8px 0 0 7px;font-size:32px;color:var(--c);transform:translateY(calc(var(--d)*var(--d)*4px)) rotate(calc(var(--d)*7deg));box-shadow:-3px 4px 0 #1d204033}
+#setup form{display:flex;gap:8px;margin:18px 0 12px}#setup form button{flex:none;background:var(--btn);color:var(--btnt)}
+#names{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:8px}
+#names li{display:flex;align-items:center;gap:4px;background:var(--panel);border-radius:12px;padding-left:14px;font-weight:600}
+#names span{flex:1;overflow-wrap:anywhere}#names button{background:none;width:48px;padding:0;font-size:20px}
+.goal{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px;font-weight:600}.goal input{width:110px;text-align:center}
+#setup .go+.go{margin-top:10px}.alt{background:var(--panel);color:var(--ink)}
+</style>
+<section id="setup" hidden>
+<h1>Flip 7 Punktezähler</h1>
+<div class="fan num" id="fan" aria-hidden="true"></div>
+<form id="add"><input id="name" maxlength="18" autocomplete="off" placeholder="Name eingeben" aria-label="Name des Spielers"><button>Hinzufügen</button></form>
+<ul id="names"></ul>
+<div class="goal"><label for="goal">Gespielt wird bis</label><input id="goal" type="number" inputmode="numeric" min="10" max="2000" value="200"></div>
+<button class="go" id="resume">Spiel fortsetzen</button>
+<button class="go" id="start">Spiel starten</button>
+<p id="hint">Trag die Namen in Sitzreihenfolge ein, mindestens zwei.</p>
+</section>
+
+<style>
+#rows{display:grid;gap:10px;margin-bottom:16px}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;padding:12px 16px;border-radius:16px}
+.pl strong{font-size:19px;overflow-wrap:anywhere}.pl .num{font-size:36px;grid-row:span 2;align-self:center}
+.pl small{font-size:14px;font-weight:400}.pl .in{font-weight:700}
+.pl i{grid-column:1/-1;height:10px;border-radius:5px;background:var(--track);overflow:hidden;margin-top:6px}
+.pl i::before{content:"";display:block;height:100%;width:var(--w);background:var(--c);border-radius:5px;transition:width .4s}
+#win{background:#c9281f;color:#fff;border-radius:16px;padding:20px;margin-bottom:16px}#win h2{font-size:34px;overflow-wrap:anywhere}#win p{margin:6px 0 0}
+#hist{margin-top:28px}#hist h2{margin-bottom:10px}
+.scroll{overflow-x:auto;background:var(--panel);border-radius:16px;padding:6px 10px}
+table{border-collapse:collapse;width:100%}th,td{padding:4px 6px;text-align:center;font-variant-numeric:tabular-nums}
+th:first-child{text-align:left;position:sticky;left:0;background:var(--panel);max-width:34vw;overflow-wrap:anywhere}
+tbody tr{border-top:1px solid var(--track)}td button{background:none;min-width:44px;min-height:44px;padding:0;text-decoration:underline;text-underline-offset:4px}
+</style>
+<section id="game" hidden>
+<div class="top"><h1 id="round"></h1><button id="menu">Spieler</button></div>
+<div id="win" role="status"></div>
+<div id="rows"></div>
+<button class="go" id="next"></button>
+<div id="hist"><h2>Alle Runden</h2><div class="scroll"><table id="tab"></table></div><p>Tippe auf eine Punktzahl, um sie zu korrigieren.</p></div>
+</section>
+
+<style>
+#entry .top{margin-bottom:10px}#who{font-size:30px;overflow-wrap:anywhere}#entry .top small{font-size:15px}
+.sum{display:flex;align-items:center;gap:14px;min-height:72px;margin-bottom:10px}#pts{font-size:64px}#calc{font-size:15px}
+#cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#cards button,#mods button{padding:0;font:30px "Lilita One",Rubik,sans-serif;background:#fffdf5;color:var(--c);border:3px solid #1d2040;transition:transform .12s}
+#cards button{height:76px;font-size:38px}
+#mods{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:12px 0}#mods button{font-size:22px;height:52px}
+#entry [aria-pressed=true]{background:var(--c)!important;color:#fff!important;transform:translateY(-4px);box-shadow:0 5px 0 #1d2040}
+#cards button:disabled{opacity:.35}
+.dir{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0}.dir input{width:110px;text-align:center}
+.bar{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 3fr;gap:10px;background:var(--bg);padding:10px 0 14px}#bust{background:#c9281f;color:#fff;font-size:17px}
+</style>
+<section id="entry" hidden>
+<div class="top"><div><h1 id="who"></h1><small id="whor"></small></div><button id="back">Zurück</button></div>
+<div class="sum" aria-live="polite"><span class="num" id="pts"></span><span id="calc"></span></div>
+<div id="cards"></div>
+<div id="mods"></div>
+<div class="dir"><label for="direct">Oder Punkte direkt eintippen</label><input id="direct" type="number" inputmode="numeric" min="0" max="999"></div>
+<div class="bar"><button id="bust">Geplatzt: 0</button><button class="go" id="save">Speichern</button></div>
+</section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i),KEY='flip7-zaehler-v1';
+const col=['#5b6072','#7a4fb5','#0a6fb0','#c9281f','#0b7f86','#a8480a','#b02a72','#c9281f','#3f51b5','#8a5a00','#0a6fb0','#7a4fb5','#0b7f86'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S={players:[],goal:200,rounds:[],view:'setup',edit:null};
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const pts=e=>!e||e.bust?0:e.man!=null?e.man:sum(e.n)*(e.x?2:1)+sum(e.m)+(e.n.length===7?15:0);
+const total=p=>sum(S.rounds.map(r=>pts(r[p.id])));
+const cur=()=>S.rounds.length-1;
+const open=()=>S.players.filter(p=>!S.rounds[cur()][p.id]);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const blank=()=>({n:[],m:[],x:false,man:null,bust:false});
+
+$('fan').innerHTML=[1,2,4,7,9,11,12].map((n,i)=>`<b style="--d:${i-3};--c:${col[n]}">${n}</b>`).join('');
+$('cards').innerHTML=col.map((c,n)=>`<button data-n="${n}" style="--c:${c}">${n}</button>`).join('');
+$('mods').innerHTML=[2,4,6,8,10].map(m=>`<button data-m="${m}" style="--c:#a8480a" aria-label="plus ${m}">+${m}</button>`).join('')+'<button data-x="1" style="--c:#c9281f" aria-label="mal 2">×2</button>';
+
+function setup(){
+  $('names').innerHTML=S.players.map((p,i)=>`<li><span>${esc(p.name)}</span>${i?`<button data-up="${i}" aria-label="${esc(p.name)} nach oben">↑</button>`:''}<button data-del="${i}" aria-label="${esc(p.name)} entfernen">✕</button></li>`).join('');
+  const on=S.rounds.length>0,few=S.players.length<2;
+  $('resume').hidden=!on;$('resume').disabled=$('start').disabled=few;
+  $('start').textContent=on?'Neues Spiel, alle auf 0':'Spiel starten';$('start').classList.toggle('alt',on);
+  $('hint').textContent=on?'Beim Fortsetzen bleiben alle Punkte erhalten. Neue Spieler steigen mit 0 ein.':'Trag die Namen in Sitzreihenfolge ein, mindestens zwei.';
+}
+function game(){
+  const r=S.rounds[cur()],left=open(),t=S.players.map(total),max=Math.max(...t),done=!left.length;
+  const lead=S.players.filter((p,i)=>t[i]===max),over=done&&max>=S.goal,won=over&&lead.length===1;
+  $('round').textContent='Runde '+S.rounds.length;
+  $('win').hidden=!over;
+  if(over)$('win').innerHTML=won?`<h2>${esc(lead[0].name)} gewinnt!</h2><p>${max} Punkte nach ${S.rounds.length} ${S.rounds.length>1?'Runden':'Runde'}</p>`:`<h2>Gleichstand!</h2><p>${lead.map(p=>esc(p.name)).join(' und ')} haben ${max} Punkte. Spielt noch eine Runde.</p>`;
+  const dealer=S.players[cur()%S.players.length].id;
+  $('rows').innerHTML=S.players.map((p,i)=>{const e=r[p.id],place=t.filter(x=>x>t[i]).length+1;
+    const st=e?`<span class="in">${e.bust?'Geplatzt':'+'+pts(e)}</span> in dieser Runde`:'Karten eintragen';
+    return `<button class="pl" data-p="${esc(p.id)}" style="--c:${['#c9281f','#0a7fb8','#8a5fd0','#0b8f96','#c65a10','#c43b85'][i%6]};--w:${Math.min(100,t[i]/S.goal*100)}%"><strong>${esc(p.name)}</strong><span class="num">${t[i]}</span><small>${st}${max?` · Platz ${place}`:''}${p.id===dealer?' · gibt':''}</small><i></i></button>`}).join('');
+  $('next').textContent=won?'Revanche starten':done?'Nächste Runde':left.length===1?'1 Spieler fehlt noch':`${left.length} Spieler fehlen noch`;
+  $('next').disabled=!done;$('next').dataset.won=won?1:'';
+  $('hist').hidden=S.rounds.length<2;
+  $('tab').innerHTML='<thead><tr><th>Spieler</th>'+S.rounds.map((_,i)=>`<th>R${i+1}</th>`).join('')+'</tr></thead><tbody>'+S.players.map(p=>`<tr><th>${esc(p.name)}</th>${S.rounds.map((q,i)=>`<td><button data-p="${esc(p.id)}" data-r="${i}" aria-label="Runde ${i+1}, ${esc(p.name)}">${q[p.id]?pts(q[p.id]):'–'}</button></td>`).join('')}</tr>`).join('')+'</tbody>';
+}
+function entry(){
+  const {id,r,d}=S.edit,p=S.players.find(p=>p.id===id),man=d.man!=null,full=d.n.length===7;
+  $('who').textContent=p.name;$('whor').textContent=`Runde ${r+1}, bisher ${total(p)-pts(S.rounds[r][id])} Punkte`;
+  document.querySelectorAll('#cards button').forEach(b=>{const on=d.n.includes(+b.dataset.n);b.setAttribute('aria-pressed',on);b.disabled=full&&!on});
+  document.querySelectorAll('#mods button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.x?d.x:d.m.includes(+b.dataset.m)));
+  $('pts').textContent=pts(d);
+  const a=[];if(d.n.length)a.push(d.x?`${sum(d.n)} × 2`:sum(d.n));if(d.m.length)a.push(sum(d.m)+' Zusatz');if(full)a.push('15 Bonus');
+  $('calc').textContent=man?'Direkt eingetippt':full?'Flip 7! '+a.join(' + '):a.length?a.join(' + '):'Tippe die Karten an, die vor dir liegen.';
+  if(document.activeElement!==$('direct'))$('direct').value=man?d.man:'';
+}
+function show(){
+  if(S.view==='entry'&&!(S.edit&&S.rounds[S.edit.r]&&S.players.some(p=>p.id===S.edit.id)))S.view='game';
+  if(S.view==='game'&&(!S.rounds.length||S.players.length<2))S.view='setup';
+  for(const v of['setup','game','entry'])$(v).hidden=v!==S.view;
+  ({setup,game,entry})[S.view]();save();
+}
+const go=v=>{S.view=v;show();scrollTo(0,0)};
+function edit(id,r){const e=S.rounds[r][id];S.edit={id,r,d:e?{...JSON.parse(JSON.stringify(e)),bust:false}:blank()};$('direct').blur();go('entry')}
+function commit(e){
+  const {id,r}=S.edit,was=S.rounds[r][id];S.rounds[r][id]=e;
+  const i=S.players.findIndex(p=>p.id===id),order=[...S.players.slice(i+1),...S.players.slice(0,i)];
+  const nx=!was&&r===cur()&&order.find(p=>!S.rounds[r][p.id]);
+  S.edit=null;nx?edit(nx.id,r):go('game');
+}
+const fresh=()=>{S.rounds=[{}];S.edit=null;go('game')};
+const readGoal=()=>{S.goal=Math.min(2000,Math.max(10,Math.round(+$('goal').value)||200));$('goal').value=S.goal};
+
+$('add').onsubmit=e=>{e.preventDefault();const n=$('name').value.trim();if(!n)return;S.players.push({id:'p'+Date.now().toString(36)+S.players.length,name:n});$('name').value='';show();$('name').focus()};
+$('names').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del)S.players.splice(+b.dataset.del,1);else{const i=+b.dataset.up;[S.players[i-1],S.players[i]]=[S.players[i],S.players[i-1]]}show()};
+$('goal').onchange=()=>{readGoal();save()};
+$('start').onclick=()=>{readGoal();fresh()};
+$('resume').onclick=()=>{readGoal();go('game')};
+$('menu').onclick=()=>go('setup');
+$('rows').onclick=e=>{const b=e.target.closest('button');if(b)edit(b.dataset.p,cur())};
+$('tab').onclick=e=>{const b=e.target.closest('button');if(b)edit(b.dataset.p,+b.dataset.r)};
+$('next').onclick=e=>{if(e.currentTarget.dataset.won)return fresh();S.rounds.push({});go('game')};
+$('cards').onclick=$('mods').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=S.edit.d,t=(a,v)=>a.includes(v)?a.filter(x=>x!==v):[...a,v];
+  d.man=null;$('direct').blur();if(b.dataset.x)d.x=!d.x;else if(b.dataset.m)d.m=t(d.m,+b.dataset.m);else d.n=t(d.n,+b.dataset.n);show()};
+$('direct').oninput=e=>{const v=e.target.value;Object.assign(S.edit.d,blank(),{man:v===''?null:Math.min(999,Math.max(0,Math.round(+v)||0))});show()};
+$('back').onclick=()=>{S.edit=null;go('game')};
+$('save').onclick=()=>commit(S.edit.d);
+$('bust').onclick=()=>commit({...blank(),bust:true});
+
+const start=d=>{let o=d&&d.players?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
+  if(o&&Array.isArray(o.players)&&Array.isArray(o.rounds))S=Object.assign(S,JSON.parse(JSON.stringify(o)));$('goal').value=S.goal;show()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
